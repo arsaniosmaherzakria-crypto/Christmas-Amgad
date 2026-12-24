@@ -468,5 +468,32 @@ document.getElementById('aib').onclick=async e=>{
   finally{btn.disabled=false}
 };
 </script>
+<script>
+let faceAngle=0,faceModel=null;
+const fitBase=autoFit,startBase=startPhoto;
+autoFit=()=>{fitBase();if(faceAngle)setRot(-faceAngle)};
+startPhoto=async i=>{
+  faceAngle=0;startBase(i);
+  const note=document.getElementById('ctn'),V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  note.textContent='بقرا ملامح وشك... ثواني';
+  try{
+    if(!faceModel)faceModel=(async()=>{
+      const v=await import(V+'/vision_bundle.mjs');
+      const files=await v.FilesetResolver.forVisionTasks(V+'/wasm');
+      return v.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1});
+    })();
+    const p=(await faceModel).detect(i).faceLandmarks[0];
+    if(i!==orig)return;
+    if(!p){note.textContent='معرفتش ألاقي الوش، ظبطه بإيدك.';return}
+    const mid=(a,b)=>[(p[a].x+p[b].x)/2,(p[a].y+p[b].y)/2];
+    let a=mid(33,133),b=mid(362,263);if(a[0]>b[0])[a,b]=[b,a];
+    const eye=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const h=Math.hypot((p[152].x-eye[0])*i.width,(p[152].y-eye[1])*i.height)/i.height;
+    faceAngle=Math.atan2((b[1]-a[1])*i.height,(b[0]-a[0])*i.width);
+    lm={eye,chin:[eye[0],eye[1]+h],eyeD:b[0]-a[0]};
+    note.textContent='';autoFit();
+  }catch(err){console.error(err);faceModel=null;note.textContent='الظبط التلقائي مش متاح، ظبط الوش بإيدك.'}
+};
+</script>
 </body>
 </html>
