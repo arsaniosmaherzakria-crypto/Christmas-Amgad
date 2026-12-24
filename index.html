@@ -142,8 +142,20 @@ async function readFace(cv){
     const files=await v.FilesetResolver.forVisionTasks(V+'/wasm');
     return v.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1});
   })();
-  const p=(await model).detect(cv).faceLandmarks[0];if(!p)return null;
-  const P=i=>[p[i].x*cv.width,p[i].y*cv.height],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const det=await model,w=cv.width,h=cv.height,t=document.createElement('canvas'),g=t.getContext('2d');t.width=t.height=640;
+  let p=det.detect(cv).faceLandmarks[0],x0=0,y0=0,sw=w,sh=h;
+  for(const part of [0.75,0.5,0.35,0.25]){
+    if(p)break;
+    const side=Math.min(w,h)*part,step=side/2;
+    for(let y=0;!p;y+=step){const yy=Math.min(y,h-side);
+      for(let x=0;!p;x+=step){const xx=Math.min(x,w-side);
+        g.clearRect(0,0,640,640);g.drawImage(cv,xx,yy,side,side,0,0,640,640);
+        p=det.detect(t).faceLandmarks[0];if(p){x0=xx;y0=yy;sw=sh=side}
+        if(x>=w-side)break}
+      if(y>=h-side)break}
+  }
+  if(!p)return null;
+  const P=i=>[x0+p[i].x*sw,y0+p[i].y*sh],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   let a=P(33),b=P(263);if(a[0]>b[0])[a,b]=[b,a];
   const top=P(10),chin=P(152);
   return{x:(top[0]+chin[0])/2,y:(top[1]+chin[1])/2,w:dist(P(234),P(454)),h:dist(top,chin),angle:Math.atan2(b[1]-a[1],b[0]-a[0]),oval:[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109].map(P)};
@@ -169,11 +181,11 @@ $('f').onchange=e=>{
     note.textContent='بنركّب وشك على التصميم... ثواني';
     document.querySelector('.wrap').classList.add('nophoto');$('load').scrollIntoView({behavior:'smooth',block:'center'});
     const wait=new Promise(r=>setTimeout(r,1800));
-    let found=null;try{found=await Promise.race([readFace(cv),new Promise(r=>setTimeout(r,25000,null))])}catch(err){console.error(err);model=null}
+    let found=null,failed=false;try{found=await Promise.race([readFace(cv),new Promise(r=>setTimeout(r,60000,null))])}catch(err){console.error(err);model=null;failed=true}
     await wait;if(t!==tok)return;
     face=found||{x:cv.width/2,y:cv.height*0.4,w:cv.width*0.5,h:cv.height*0.4,angle:0};
     photo=cv;photoFace=face;head=cutFace(cv,face);img=cv;blend=true;zoom=1;ox=oy=0;rot=-face.angle;draw();document.querySelector('.wrap').classList.remove('nophoto');c.scrollIntoView({behavior:'smooth',block:'center'});
-    note.textContent=found?HINT:'معرفتش ألاقي الوش تلقائي، حرّكه وكبّره بصباعك.';
+    note.textContent=found?HINT:failed?'الـ AI معرفش يحمّل، اتأكد من النت وارفع الصورة تاني.':'معرفتش ألاقي الوش، جرّب صورة أقرب ووشك لقدام.';
   };
   im.src=URL.createObjectURL(file);
 };
