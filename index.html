@@ -61,6 +61,8 @@ input[type=file]{display:none}
   <div class="namebox"><input id="nm" type="text" maxlength="24" placeholder="اكتب اسمك هنا" autocomplete="off"><div class="sw" id="sw"><button data-c="gold" class="on" style="background:linear-gradient(135deg,#8a6417,#e3c168,#7a5510)" aria-label="دهبي"></button><button data-c="#1b7a3d" style="background:#1b7a3d" aria-label="أخضر"></button><button data-c="#c8102e" style="background:#c8102e" aria-label="أحمر"></button><button data-c="#6b3f1d" style="background:#6b3f1d" aria-label="بني"></button></div></div>
   <canvas id="c" width="900" height="1200" style="touch-action:none;cursor:grab"></canvas>
   <p class="hint" id="note">اسحب الوش بصباعك، وكبّره أو لفّه بصباعين.</p>
+  <button class="btn" id="aib" style="width:100%;margin-bottom:8px">✨ ركّب وشي بالـ AI</button>
+  <p class="hint" id="ais">لما تدوس الزرار ده، صورتك بتتبعت لخدمة AI. صور الأطفال تكون بإذن أهلهم.</p>
   <div class="row">
     <label class="btn alt" for="f">2) ارفع صورتك</label>
     <input id="f" type="file" accept="image/*">
@@ -138,9 +140,9 @@ async function readFace(cv){
   const top=P(10),chin=P(152);
   return{x:(top[0]+chin[0])/2,y:(top[1]+chin[1])/2,w:dist(P(234),P(454)),h:dist(top,chin),angle:Math.atan2(b[1]-a[1],b[0]-a[0])};
 }
-let tok=0;
+let tok=0,photo=null,photoFace=null;
 $('f').onchange=e=>{
-  const file=e.target.files[0];if(!file)return;
+  const file=e.target.files[0];if(!file)return;e.target.value='';
   const im=new Image(),t=++tok;
   im.onload=async()=>{
     const k=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');
@@ -149,7 +151,7 @@ $('f').onchange=e=>{
     let found=null;try{found=await readFace(cv)}catch(err){console.error(err);model=null}
     if(t!==tok)return;
     face=found||{x:cv.width/2,y:cv.height*0.4,w:cv.width*0.5,h:cv.height*0.4,angle:0};
-    img=cv;zoom=1;ox=oy=0;rot=-face.angle;draw();
+    photo=cv;photoFace=face;img=cv;zoom=1;ox=oy=0;rot=-face.angle;draw();
     note.textContent=found?HINT:'معرفتش ألاقي الوش تلقائي، حرّكه وكبّره بصباعك.';
   };
   im.src=URL.createObjectURL(file);
@@ -174,6 +176,28 @@ $('d').onclick=()=>{
   $('o').src=c.toDataURL('image/png');$('out').style.display='block';$('out').scrollIntoView({behavior:'smooth'});
 };
 Promise.all([document.fonts.load('400 40px "Dancing Script"'),document.fonts.load('400 40px "Aref Ruqaa"','ا')]).finally(draw);draw();
+$('aib').onclick=async()=>{
+  if(!photo){document.querySelector('label.alt').click();return}
+  const b=$('aib'),st=$('ais'),f=photoFace,t=tok;b.disabled=true;st.textContent='الـ AI بيشتغل... استنى شوية';
+  try{
+    const side=Math.max(f.w,f.h)*1.9,k=Math.min(511,side)/side,s=document.createElement('canvas');
+    s.width=s.height=Math.floor(side*k);
+    const g=s.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,s.width,s.height);
+    g.drawImage(photo,(side/2-f.x)*k,(side/2-f.y)*k,photo.width*k,photo.height*k);
+    const blob=await new Promise(r=>s.toBlob(r,'image/jpeg',0.92)),fd=new FormData();
+    fd.append('design',cur);fd.append('face',blob,'face.jpg');
+    const r=await fetch('https://gentle-base-84a4christmas-ai.arsaniosmaherzakria.workers.dev/',{method:'POST',body:fd});
+    if(!r.ok)throw new Error(await r.text());
+    const im=new Image();im.src='data:image/png;base64,'+(await r.json()).image;await im.decode();
+    const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').drawImage(im,0,0);
+    const found=await readFace(cv);
+    if(t!==tok)return;
+    if(!found)throw new Error('no face');
+    img=cv;face=found;zoom=1;ox=oy=0;rot=-found.angle;draw();
+    st.textContent='تمام! تقدر تحرّك الوش وتكبّره بصباعك.';
+  }catch(err){console.error(err);st.textContent='الـ AI مش متاح دلوقتي، صورتك الحقيقية لسه موجودة.'}
+  finally{b.disabled=false}
+};
 </script>
 </body>
 </html>
