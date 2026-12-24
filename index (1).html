@@ -96,7 +96,7 @@ function draw(){
     if(front){x.ellipse(hx,hy,rx*1.07,ry*1.07,0,Math.PI,2*Math.PI);x.lineTo(hx+rx*1.2,hy);x.lineTo(hx+rx*1.2,hy+ry*2.2);x.lineTo(hx-rx*1.2,hy+ry*2.2);x.lineTo(hx-rx*1.07,hy)}
     else x.ellipse(hx,hy,rx*1.07,ry*1.07,0,0,7);
     x.clip();
-    const k=(front?2.08:1.75)*rx/face.fw*zoom;
+    const k=(!front?1.75:cur===5||cur===6?1.9:2.08)*rx/face.fw*zoom;
     x.translate(hx+ox,hy-(front?0.28:0.15)*ry+oy);x.rotate(rot);x.scale(k,k);
     x.shadowColor='rgba(40,15,5,0.45)';x.shadowBlur=18;x.shadowOffsetY=7;x.filter='saturate(1.08) contrast(1.04)';
     x.drawImage(head,-face.ex,-face.ey);x.restore();
