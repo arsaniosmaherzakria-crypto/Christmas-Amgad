@@ -69,7 +69,7 @@ input[type=file]{display:none}
   <canvas id="c" width="900" height="1200" style="touch-action:none;cursor:grab"></canvas>
   <p class="hint" id="note">اختار الشكل وارفع صورتك عشان تظهر النتيجة.</p>
   <button class="btn" id="aib" style="width:100%;margin-bottom:8px">✨ ركّب وشي بالـ AI</button>
-  <p class="hint" id="ais">بيظبط وشك الحقيقي على الشخصية ويدمج حوافه، وصورتك مبتطلعش من موبايلك.</p>
+  <p class="hint" id="ais">زرار الـ AI بيبعت صورة وشك لخدمة AI ترسم الصورة. صور الأطفال تكون بإذن أهلهم.</p>
   <div class="row">
     <label class="btn alt" for="f">2) ارفع صورتك</label>
     <input id="f" type="file" accept="image/*">
@@ -83,17 +83,28 @@ const DESIGNS=[{"label": "بابا نويل بيسلّم", "src": "data:image/we
 const HOLES=[[453, 274, 102, 98], [451, 338, 83, 89], [450, 443, 179, 160], [395, 355, 102, 107], [307, 369, 137, 154], [451, 440, 166, 186], [452, 320, 147, 147], [444, 373, 168, 161], [557, 346, 141, 166], [474, 389, 145, 136], [448, 414, 182, 186], [462, 381, 119, 119], [449, 365, 117, 131]];
 const W=900,H=1200,c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
 const nameIn=$('nm'),note=$('note'),HINT='اسحب الوش بصباعك، وكبّره أو لفّه بصباعين.';
-let nameCol='gold',img=null,face=null,zoom=1,ox=0,oy=0,rot=0,cur=0,model=null,blend=false,head=null;
+let nameCol='gold',img=null,face=null,zoom=1,ox=0,oy=0,rot=0,cur=0,model=null,blend=false,head=null,aiShot=null;
 function draw(){
   x.clearRect(0,0,W,H);x.fillStyle='#fbf6ea';x.fillRect(0,0,W,H);
-  const d=DESIGNS[cur],[hx,hy,rx,ry]=HOLES[cur];
-  if(img){
-    const k=1.65*rx/face.fw*zoom,hole=()=>{x.save();x.beginPath();x.ellipse(hx,hy,rx*1.07,ry*1.07,0,0,7);x.clip()};
-    hole();x.fillStyle=face.skin;x.fillRect(0,0,W,H);
-    x.translate(hx+ox,hy-0.2*ry+oy);x.rotate(rot);x.scale(k,k);x.drawImage(head,-face.ex,-face.ey);x.restore();
-    hole();const sh=x.createLinearGradient(0,hy-ry,0,hy-ry*0.45);sh.addColorStop(0,'rgba(60,25,10,0.28)');sh.addColorStop(1,'rgba(60,25,10,0)');x.fillStyle=sh;x.fillRect(0,0,W,H);x.restore();
-  }else{x.fillStyle='#8a8366';x.textAlign='center';x.font='500 30px Cairo,sans-serif';x.fillText('صورتك',hx,hy)}
-  if(d.im.complete&&d.im.naturalWidth)x.drawImage(d.im,0,0,W,H);
+  if(aiShot){x.save();x.globalCompositeOperation='multiply';x.drawImage(aiShot,0,0,W,H);x.restore();drawName();return}
+  const d=DESIGNS[cur],[hx,hy,rx,ry]=HOLES[cur],front=cur>1;
+  const art=()=>{if(d.im.complete&&d.im.naturalWidth)x.drawImage(d.im,0,0,W,H)};
+  if(!img){x.fillStyle='#8a8366';x.textAlign='center';x.font='500 30px Cairo,sans-serif';x.fillText('صورتك',hx,hy);art()}
+  else{
+    x.fillStyle=face.skin;x.beginPath();x.ellipse(hx,hy,rx*1.05,ry*1.05,0,0,7);x.fill();
+    if(front)art();
+    x.save();x.beginPath();
+    if(front){x.ellipse(hx,hy,rx*1.07,ry*1.07,0,Math.PI,2*Math.PI);x.lineTo(hx+rx*1.2,hy);x.lineTo(hx+rx*1.2,hy+ry*2.2);x.lineTo(hx-rx*1.2,hy+ry*2.2);x.lineTo(hx-rx*1.07,hy)}
+    else x.ellipse(hx,hy,rx*1.07,ry*1.07,0,0,7);
+    x.clip();
+    const k=(!front?1.75:cur===5||cur===6?1.9:2.08)*rx/face.fw*zoom;
+    x.translate(hx+ox,hy-(front?0.28:0.15)*ry+oy);x.rotate(rot);x.scale(k,k);
+    x.shadowColor='rgba(40,15,5,0.45)';x.shadowBlur=18;x.shadowOffsetY=7;x.filter='saturate(1.08) contrast(1.04)';
+    x.drawImage(head,-face.ex,-face.ey);x.restore();
+    x.save();x.beginPath();x.ellipse(hx,hy,rx*1.07,ry*1.07,0,0,7);x.clip();
+    const sh=x.createLinearGradient(0,hy-ry,0,hy-ry*0.5);sh.addColorStop(0,'rgba(60,25,10,0.3)');sh.addColorStop(1,'rgba(60,25,10,0)');x.fillStyle=sh;x.fillRect(0,0,W,H);x.restore();
+    if(!front)art();
+  }
   drawName();
 }
 function pathPts(p){
@@ -133,7 +144,7 @@ DESIGNS.forEach((d,i)=>{
   d.im=new Image();d.im.onload=draw;d.im.src=d.src;
   const b=document.createElement('button'),t=document.createElement('img');
   b.setAttribute('aria-label',d.label);t.src=d.src;t.alt=d.label;b.appendChild(t);if(!i)b.className='on';
-  b.onclick=()=>{cur=i;ox=oy=0;zoom=1;[...$('picker').children].forEach((e,j)=>e.classList.toggle('on',j===i));draw()};
+  b.onclick=()=>{cur=i;ox=oy=0;zoom=1;aiOff();[...$('picker').children].forEach((e,j)=>e.classList.toggle('on',j===i));draw()};
   $('picker').appendChild(b);
 });
 async function readFace(cv){
@@ -168,7 +179,7 @@ async function cutFace(src,f){
   const g=m.getContext('2d',{willReadFrequently:true});g.drawImage(src,-x0*s,-y0*s,src.width*s,src.height*s);
   f.ex=(f.eyes[0]-x0)*s;f.ey=(f.eyes[1]-y0)*s;f.fw=f.w*s;
   const q=src.getContext('2d').getImageData(Math.round(f.x-f.w*0.22),Math.round(f.y+f.h*0.08),1,1).data;
-  f.skin='rgb('+[0,1,2].map(i=>Math.round(q[i]*0.75))+')';
+  f.skin='rgb('+[0,1,2].map(i=>Math.round(q[i]*0.82))+')';
   try{
     const B='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
     if(!seg)seg=new Promise((ok,no)=>{const t=document.createElement('script');t.src=B+'selfie_segmentation.js';t.crossOrigin='anonymous';t.onerror=no;t.onload=()=>{const n=new SelfieSegmentation({locateFile:n=>B+n});n.setOptions({modelSelection:0});ok(n)};document.head.appendChild(t)});
@@ -176,6 +187,16 @@ async function cutFace(src,f){
     const mask=await new Promise((ok,no)=>{net.onResults(r=>ok(r.segmentationMask));net.send({image:m}).catch(no);setTimeout(no,30000)});
     g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,S,S);g.globalCompositeOperation='source-over';
   }catch(e){console.error('seg',e);seg=null}
+  if(f.oval){
+    const P=(px,py)=>[(px-x0)*s,(py-y0)*s],w=f.w,top=f.y-f.h*1.1;
+    const jaw=f.oval.slice(8,29).map(([px,py])=>P(f.x+(px-f.x)*1.06,f.y+(py-f.y)*(py>f.y?1.09:1)));
+    const L=jaw[jaw.length-1],R=jaw[0];
+    const pts=[...jaw,[L[0]-w*s*0.06,L[1]-f.h*s*0.15],P(f.x-w*0.66,top),P(f.x+w*0.66,top),[R[0]+w*s*0.06,R[1]-f.h*s*0.15]];
+    const k=document.createElement('canvas');k.width=k.height=S;const q2=k.getContext('2d'),far=S*2;
+    q2.shadowColor='#000';q2.shadowBlur=w*s*0.035;q2.shadowOffsetX=far;
+    q2.beginPath();pts.forEach(([px,py],i)=>q2[i?'lineTo':'moveTo'](px-far,py));q2.fill();
+    g.globalCompositeOperation='destination-in';g.drawImage(k,0,0);g.globalCompositeOperation='source-over';
+  }
   return m;
 }
 let tok=0,photo=null,photoFace=null;
@@ -195,14 +216,14 @@ async function usePhoto(im){
     let found=null,failed=false;try{found=await Promise.race([readFace(cv),new Promise(r=>setTimeout(r,60000,null))])}catch(err){console.error(err);model=null;failed=true}
     await wait;if(t!==tok)return;
     face=found||{x:cv.width/2,y:cv.height*0.4,w:cv.width*0.5,h:cv.height*0.4,angle:0,eyes:[cv.width/2,cv.height*0.36]};
-    photo=cv;photoFace=face;const cut=await cutFace(cv,face);if(t!==tok)return;head=cut;img=cv;blend=true;zoom=1;ox=oy=0;rot=-face.angle;draw();document.querySelector('.wrap').classList.remove('nophoto');c.scrollIntoView({behavior:'smooth',block:'center'});
+    photo=cv;photoFace=face;const cut=await cutFace(cv,face);if(t!==tok)return;head=cut;img=cv;aiOff();blend=true;zoom=1;ox=oy=0;rot=-face.angle;draw();document.querySelector('.wrap').classList.remove('nophoto');c.scrollIntoView({behavior:'smooth',block:'center'});
     note.textContent=found?HINT:failed?'الـ AI معرفش يحمّل، اتأكد من النت وارفع الصورة تاني.':'معرفتش ألاقي الوش، جرّب صورة أقرب ووشك لقدام.';
 }
 const ptrs=new Map(),at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
 const zoomBy=f=>{zoom=Math.min(8,Math.max(0.3,zoom*f))};
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,at(e))};
 c.onpointermove=e=>{
-  if(!img||!ptrs.has(e.pointerId))return;
+  if(!img||aiShot||!ptrs.has(e.pointerId))return;
   const old=ptrs.get(e.pointerId),now=at(e),other=[...ptrs].find(q=>q[0]!==e.pointerId);
   if(other){const o=other[1],a=[old[0]-o[0],old[1]-o[1]],b=[now[0]-o[0],now[1]-o[1]];
     zoomBy(Math.hypot(...b)/(Math.hypot(...a)||1));rot+=Math.atan2(b[1],b[0])-Math.atan2(a[1],a[0]);}
@@ -210,7 +231,7 @@ c.onpointermove=e=>{
   ptrs.set(e.pointerId,now);draw();
 };
 c.onpointerup=c.onpointercancel=e=>ptrs.delete(e.pointerId);
-c.addEventListener('wheel',e=>{if(!img)return;e.preventDefault();zoomBy(e.deltaY<0?1.06:0.94);draw()},{passive:false});
+c.addEventListener('wheel',e=>{if(!img||aiShot)return;e.preventDefault();zoomBy(e.deltaY<0?1.06:0.94);draw()},{passive:false});
 nameIn.oninput=()=>{draw();document.fonts.load('400 40px "Aref Ruqaa"',nameIn.value||'a').then(draw)};
 document.querySelectorAll('#sw button').forEach(b=>{b.onclick=()=>{nameCol=b.dataset.c;document.querySelectorAll('#sw button').forEach(e=>e.classList.toggle('on',e===b));draw()}});
 $('d').onclick=()=>{
@@ -218,14 +239,26 @@ $('d').onclick=()=>{
   $('o').src=c.toDataURL('image/png');$('out').style.display='block';$('out').scrollIntoView({behavior:'smooth'});
 };
 Promise.all([document.fonts.load('400 40px "Dancing Script"'),document.fonts.load('400 40px "Aref Ruqaa"','ا')]).finally(draw);draw();
+function aiOff(){aiShot=null;$('aib').textContent='✨ ركّب وشي بالـ AI'}
 $('aib').onclick=async()=>{
   if(!img){document.querySelector('label.alt').click();return}
-  const btn=$('aib'),st=$('ais'),t=tok;btn.disabled=true;st.textContent='الـ AI بيظبط وشك... ثواني';
-  let found=null;try{found=await readFace(img)}catch(e){console.error(e);model=null}
-  btn.disabled=false;if(t!==tok)return;
-  if(found){const cut=await cutFace(img,found);if(t!==tok)return;head=cut;face=found}
-  blend=true;zoom=1;ox=oy=0;rot=-face.angle;draw();
-  st.textContent=found?'تمام! تقدر تحرّك الوش وتكبّره بصباعك.':'معرفتش أقرا الوش، ظبطه بصباعك.';
+  const btn=$('aib'),st=$('ais');
+  if(aiShot){aiOff();st.textContent='رجعت صورتك.';draw();return}
+  const t=tok,n=cur,f=face;btn.disabled=true;st.textContent='الـ AI بيرسم الصورة... استنى شوية';
+  try{
+    const side=Math.max(f.w,f.h)*1.9,k=Math.min(511,side)/side,m=document.createElement('canvas');
+    m.width=m.height=Math.floor(side*k);
+    const g=m.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,m.width,m.height);
+    g.drawImage(img,(side/2-f.x)*k,(side/2-f.y)*k,img.width*k,img.height*k);
+    const blob=await new Promise(r=>m.toBlob(r,'image/jpeg',0.92)),fd=new FormData();
+    fd.append('design',n);fd.append('face',blob,'face.jpg');
+    const r=await fetch('https://gentle-base-84a4christmas-ai.arsaniosmaherzakria.workers.dev/',{method:'POST',body:fd});
+    if(!r.ok)throw new Error(await r.text());
+    const im=new Image();im.src='data:image/png;base64,'+(await r.json()).image;await im.decode();
+    if(t!==tok||n!==cur){st.textContent='غيّرت الصورة أو التصميم، دوس تاني.';return}
+    aiShot=im;draw();btn.textContent='↩️ ارجع لصورتي';st.textContent='تمام! دوس «نزّل الصورة PNG».';
+  }catch(err){console.error(err);st.textContent='الـ AI مش متاح دلوقتي: '+String(err.message||err).slice(0,90)}
+  finally{btn.disabled=false}
 };
 const crp=document.getElementById('crp'),cvC=document.getElementById('crpCv'),cxC=cvC.getContext('2d');
 let cImg=null,cr={x:0,y:0,w:0,h:0},cS=1,cMode=null,cFix=null,cOff=null;
