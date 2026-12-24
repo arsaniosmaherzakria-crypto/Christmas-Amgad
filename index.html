@@ -70,6 +70,8 @@ input[type=file]{display:none}
   <button class="btn" id="af" style="width:100%;margin-top:12px;background:transparent;color:var(--ink);border:2px solid var(--ink)">ضبط الوش تلقائي على بابا نويل</button>
   <p class="hint" id="ctn"></p>
   <p class="hint" id="bgn"></p>
+  <button class="btn" id="aib" style="width:100%;margin-top:12px">✨ ركّب وشي بالـ AI</button>
+  <p class="hint" id="ais">لما تدوس الزرار ده، صورتك بتتبعت لخدمة AI. صور الأطفال تكون بإذن أهلهم.</p>
   <div class="row">
     <label class="btn alt" for="f">2) ارفع صورتك</label>
     <input id="f" type="file" accept="image/*">
@@ -443,6 +445,27 @@ document.getElementById('d').onclick=()=>{
   if(!img){document.querySelector('label.alt').click();return}
   document.getElementById('o').src=c.toDataURL('image/png');
   const o=document.getElementById('out');o.style.display='block';o.scrollIntoView({behavior:'smooth'});
+};
+</script>
+<script>
+document.getElementById('aib').onclick=async e=>{
+  const btn=e.currentTarget,st=document.getElementById('ais');
+  if(!orig){document.querySelector('label.alt').click();return}
+  const n=cur;btn.disabled=true;st.textContent='بنركّب الصورة... استنى شوية';
+  try{
+    const k=Math.min(1,511/Math.max(orig.width,orig.height));
+    const s=document.createElement('canvas');s.width=Math.round(orig.width*k);s.height=Math.round(orig.height*k);
+    const g=s.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,s.width,s.height);g.drawImage(orig,0,0,s.width,s.height);
+    const blob=await new Promise(r=>s.toBlob(r,'image/jpeg',0.9));
+    const fd=new FormData();fd.append('design',n);fd.append('face',blob,'face.jpg');
+    const r=await fetch('https://gentle-base-84a4christmas-ai.arsaniosmaherzakria.workers.dev/',{method:'POST',body:fd});
+    if(!r.ok)throw new Error(await r.text());
+    const im=new Image();im.src='data:image/png;base64,'+(await r.json()).image;await im.decode();
+    if(n!==cur){st.textContent='غيّرت التصميم، دوس الزرار تاني.';return}
+    x.save();x.fillStyle='#fbf6ea';x.fillRect(0,0,W,H);x.globalCompositeOperation='multiply';x.drawImage(im,0,0,W,H);x.restore();drawName();
+    st.textContent='تمام! دوس «نزّل الصورة PNG».';c.scrollIntoView({behavior:'smooth'});
+  }catch(err){console.error(err);st.textContent='الـ AI مش متاح دلوقتي، استخدم الظبط العادي.';draw()}
+  finally{btn.disabled=false}
 };
 </script>
 </body>
