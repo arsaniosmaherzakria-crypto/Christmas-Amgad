@@ -175,22 +175,6 @@ async function readFace(cv){
 }
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 let seg=null;
-function paint(g,S){
-  const id=g.getImageData(0,0,S,S),a=new Uint8ClampedArray(id.data),d=id.data;
-  for(let y=6;y<S-6;y++)for(let x=6;x<S-6;x++){
-    const i=(y*S+x)*4;if(!a[i+3])continue;
-    const r=a[i],gr=a[i+1],b=a[i+2];let R=0,G=0,B=0,n=0;
-    for(let dy=-6;dy<=6;dy+=2)for(let dx=-6;dx<=6;dx+=2){
-      const j=i+(dy*S+dx)*4;if(!a[j+3])continue;
-      const w=1-(Math.abs(a[j]-r)+Math.abs(a[j+1]-gr)+Math.abs(a[j+2]-b))/100;
-      if(w>0){R+=a[j]*w;G+=a[j+1]*w;B+=a[j+2]*w;n+=w}
-    }
-    const nr=r+(R/n-r)*0.9,ng=gr+(G/n-gr)*0.9,nb=b+(B/n-b)*0.9,l=0.3*nr+0.59*ng+0.11*nb;
-    const tone=v=>(v-128)*1.07+132;
-    d[i]=tone(l+(nr-l)*1.1)+2;d[i+1]=tone(l+(ng-l)*1.1);d[i+2]=tone(l+(nb-l)*1.08)-1;
-  }
-  g.putImageData(id,0,0);
-}
 async function cutFace(src,f){
   const side=f.w*2.4,x0=f.x-side/2,y0=f.y-side/2,S=768,s=S/side,m=document.createElement('canvas');m.width=m.height=S;
   const g=m.getContext('2d',{willReadFrequently:true});g.drawImage(src,-x0*s,-y0*s,src.width*s,src.height*s);
@@ -214,9 +198,6 @@ async function cutFace(src,f){
     q2.beginPath();pts.forEach(([px,py],i)=>q2[i?'lineTo':'moveTo'](px-far,py));q2.fill();
     g.globalCompositeOperation='destination-in';g.drawImage(k,0,0);g.globalCompositeOperation='source-over';
   }
-  paint(g,S);
-  const fh=g.getImageData(Math.round(f.ex),Math.max(0,Math.round(f.ey-f.h*s*0.16)),1,1).data;
-  if(fh[3]>200)f.skin='rgb('+fh[0]+','+fh[1]+','+fh[2]+')';
   return m;
 }
 let tok=0,photo=null,photoFace=null;
